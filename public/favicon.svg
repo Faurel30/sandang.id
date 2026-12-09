@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="14" fill="#2E1D14"/>
+    <path
+        d="M27.5 22C27.5 19.3 29.5 17 32 17C34.5 17 36.5 19.2 36.5 21.8C36.5 23.9 34.8 25.3 33.1 26.2C32.4 26.6 32 27.3 32 28.2V29.5M32 29.5L12 38.5M32 29.5L52 38.5"
+        fill="none"
+        stroke="#C9A27E"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+    />
+    <text
+        x="32"
+        y="53"
+        text-anchor="middle"
+        font-family="Georgia, serif"
+        font-size="18"
+        font-weight="600"
+        fill="#FBF7F2"
+    >S</text>
+</svg>

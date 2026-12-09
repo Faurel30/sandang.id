@@ -6,31 +6,6 @@ import Button from '@/Components/Button';
 import EmptyState from '@/Components/EmptyState';
 import { formatDate, formatRupiah } from '@/lib/format';
 
-const MOCK_ORDERS = [
-    {
-        order_number: 'SND-20261209-001',
-        created_at: '2026-12-09',
-        status: 'pending',
-        items_count: 3,
-        total: 992000,
-    },
-    {
-        order_number: 'SND-20261205-014',
-        created_at: '2026-12-05',
-        status: 'paid',
-        items_count: 1,
-        total: 404000,
-    },
-    {
-        order_number: 'SND-20261128-009',
-        created_at: '2026-11-28',
-        status: 'shipped',
-        tracking_number: 'JNE8821940212',
-        items_count: 2,
-        total: 539000,
-    },
-];
-
 const STATUS_TABS = [
     { key: 'all', label: 'Semua' },
     { key: 'pending', label: 'Menunggu Bayar' },
@@ -39,7 +14,7 @@ const STATUS_TABS = [
     { key: 'done', label: 'Selesai' },
 ];
 
-export default function OrdersIndex({ orders = MOCK_ORDERS }) {
+export default function OrdersIndex({ orders = [] }) {
     const [activeStatus, setActiveStatus] = useState('all');
 
     const filteredOrders = useMemo(() => {
@@ -94,9 +69,9 @@ export default function OrdersIndex({ orders = MOCK_ORDERS }) {
                 <div className="mt-6 space-y-4">
                     {filteredOrders.length === 0 ? (
                         <EmptyState
-                            title="Belum ada pesanan pada status ini"
-                            description="Coba pilih tab status lain atau mulai belanja dari katalog."
-                            actionLabel="Lihat Katalog"
+                            title="Belum ada pesanan"
+                            description="Pesanan yang kamu buat akan muncul di sini beserta status pembayaran dan pengirimannya."
+                            actionLabel="Mulai Belanja"
                             actionHref="/katalog"
                         />
                     ) : (

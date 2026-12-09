@@ -1,52 +1,55 @@
-import { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { TrashIcon } from '@heroicons/react/24/outline';
 import ShopLayout from '@/Layouts/ShopLayout';
 import Button from '@/Components/Button';
 import QuantityInput from '@/Components/QuantityInput';
 import EmptyState from '@/Components/EmptyState';
+import Toast from '@/Components/Toast';
 import { formatRupiah } from '@/lib/format';
-import { MOCK_PRODUCTS } from '@/lib/mockData';
 
-const SHIPPING_FLAT_RATE = 15000;
-
-const INITIAL_CART_ITEMS = [
-    {
-        id: 1,
-        product: MOCK_PRODUCTS[0],
-        size: 'M',
-        stock: 8,
-        qty: 1,
-    },
-    {
-        id: 2,
-        product: MOCK_PRODUCTS[2],
-        size: 'L',
-        stock: 4,
-        qty: 2,
-    },
-];
-
-export default function Cart({ initialItems = INITIAL_CART_ITEMS }) {
+export default function Cart({ initialItems = [], shippingCost = 15000 }) {
+    const { props } = usePage();
+    const flashMessage = props?.flash?.success || props?.flash?.error || '';
     const [items, setItems] = useState(initialItems);
+    const [toast, setToast] = useState('');
+
+    useEffect(() => {
+        setItems(initialItems);
+    }, [initialItems]);
+
+    useEffect(() => {
+        if (!flashMessage) return;
+        setToast(flashMessage);
+        const timer = window.setTimeout(() => setToast(''), 3500);
+        return () => window.clearTimeout(timer);
+    }, [flashMessage]);
 
     const updateQty = (id, nextQty) => {
+        // Optimistic update agar interaksi terasa instan
         setItems((prev) =>
             prev.map((item) =>
                 item.id === id ? { ...item, qty: nextQty } : item,
             ),
         );
+
+        router.patch(
+            `/keranjang/${id}`,
+            { qty: nextQty },
+            { preserveScroll: true },
+        );
     };
 
     const removeItem = (id) => {
         setItems((prev) => prev.filter((item) => item.id !== id));
+        router.delete(`/keranjang/${id}`, { preserveScroll: true });
     };
 
     const subtotal = items.reduce(
         (sum, item) => sum + item.product.price * item.qty,
         0,
     );
-    const shipping = items.length > 0 ? SHIPPING_FLAT_RATE : 0;
+    const shipping = items.length > 0 ? shippingCost : 0;
     const total = subtotal + shipping;
 
     return (
@@ -141,7 +144,7 @@ export default function Cart({ initialItems = INITIAL_CART_ITEMS }) {
                                                     updateQty(item.id, next)
                                                 }
                                                 min={1}
-                                                max={item.stock}
+                                                max={Math.max(1, item.stock)}
                                             />
                                             <p className="text-base font-semibold text-espresso-900">
                                                 {formatRupiah(
@@ -156,7 +159,7 @@ export default function Cart({ initialItems = INITIAL_CART_ITEMS }) {
 
                         {/* Ringkasan Sticky */}
                         <aside className="lg:col-span-4">
-                            <div className="sticky top-32 rounded-2xl border border-cream-200 bg-white p-6 shadow-card">
+                            <div className="sticky top-28 rounded-2xl border border-cream-200 bg-white p-6 shadow-card">
                                 <h2 className="font-display text-2xl font-semibold text-espresso-900">
                                     Ringkasan Belanja
                                 </h2>
@@ -212,6 +215,8 @@ export default function Cart({ initialItems = INITIAL_CART_ITEMS }) {
                     </div>
                 )}
             </div>
+
+            <Toast message={toast} onClose={() => setToast('')} />
         </ShopLayout>
     );
 }

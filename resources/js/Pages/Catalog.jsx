@@ -1,31 +1,40 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
 import { FunnelIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import ShopLayout from '@/Layouts/ShopLayout';
 import ProductCard from '@/Components/ProductCard';
 import EmptyState from '@/Components/EmptyState';
 import Button from '@/Components/Button';
-import { MOCK_CATEGORIES, MOCK_PRODUCTS } from '@/lib/mockData';
 
-export default function Catalog({
-    categories = MOCK_CATEGORIES,
-    products = MOCK_PRODUCTS,
-    filters = {},
-}) {
+export default function Catalog({ categories = [], products, filters = {} }) {
+    const productList = Array.isArray(products) ? products : products?.data || [];
+    const totalCount = Array.isArray(products)
+        ? products.length
+        : products?.total ?? productList.length;
+    const paginationLinks = Array.isArray(products) ? [] : products?.links || [];
+
     const [search, setSearch] = useState(filters.q || '');
     const [selectedCategory, setSelectedCategory] = useState(
         filters.kategori || '',
     );
-    const [minPrice, setMinPrice] = useState('');
-    const [maxPrice, setMaxPrice] = useState('');
-    const [sortBy, setSortBy] = useState('terbaru');
+    const [minPrice, setMinPrice] = useState(filters.min_price || '');
+    const [maxPrice, setMaxPrice] = useState(filters.max_price || '');
+    const [sortBy, setSortBy] = useState(filters.sort || 'terbaru');
     const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-    // Sinkronkan filter saat user klik link kategori/search baru dari Navbar
     useEffect(() => {
         setSearch(filters.q || '');
         setSelectedCategory(filters.kategori || '');
-    }, [filters.q, filters.kategori]);
+        setMinPrice(filters.min_price || '');
+        setMaxPrice(filters.max_price || '');
+        setSortBy(filters.sort || 'terbaru');
+    }, [
+        filters.q,
+        filters.kategori,
+        filters.min_price,
+        filters.max_price,
+        filters.sort,
+    ]);
 
     useEffect(() => {
         if (!mobileFilterOpen) return;
@@ -36,37 +45,44 @@ export default function Catalog({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [mobileFilterOpen]);
 
-    const filteredProducts = useMemo(() => {
-        const keyword = search.trim().toLowerCase();
-        const min = minPrice !== '' ? Number(minPrice) : null;
-        const max = maxPrice !== '' ? Number(maxPrice) : null;
+    const applyFilters = (overrides = {}) => {
+        const params = {
+            q: overrides.q ?? search,
+            kategori: overrides.kategori ?? selectedCategory,
+            min_price: overrides.min_price ?? minPrice,
+            max_price: overrides.max_price ?? maxPrice,
+            sort: overrides.sort ?? sortBy,
+        };
 
-        let list = products.filter((product) => {
-            if (selectedCategory && product.category_slug !== selectedCategory) {
-                return false;
-            }
-            if (
-                keyword &&
-                !product.name.toLowerCase().includes(keyword) &&
-                !product.category.toLowerCase().includes(keyword)
-            ) {
-                return false;
-            }
-            if (min !== null && product.price < min) return false;
-            if (max !== null && product.price > max) return false;
-            return true;
+        const cleaned = {};
+        if (params.q.trim()) cleaned.q = params.q.trim();
+        if (params.kategori) cleaned.kategori = params.kategori;
+        if (params.min_price !== '') cleaned.min_price = params.min_price;
+        if (params.max_price !== '') cleaned.max_price = params.max_price;
+        if (params.sort && params.sort !== 'terbaru') cleaned.sort = params.sort;
+
+        router.get('/katalog', cleaned, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
         });
+    };
 
-        if (sortBy === 'harga-asc') {
-            list = [...list].sort((a, b) => a.price - b.price);
-        } else if (sortBy === 'harga-desc') {
-            list = [...list].sort((a, b) => b.price - a.price);
-        } else if (sortBy === 'nama-asc') {
-            list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-        }
+    const handleCategorySelect = (slug) => {
+        setSelectedCategory(slug);
+        applyFilters({ kategori: slug });
+    };
 
-        return list;
-    }, [products, search, selectedCategory, minPrice, maxPrice, sortBy]);
+    const handleSortChange = (nextSort) => {
+        setSortBy(nextSort);
+        applyFilters({ sort: nextSort });
+    };
+
+    const handleFilterFormSubmit = (e) => {
+        e.preventDefault();
+        setMobileFilterOpen(false);
+        applyFilters();
+    };
 
     const resetFilters = () => {
         setSearch('');
@@ -74,10 +90,12 @@ export default function Catalog({
         setMinPrice('');
         setMaxPrice('');
         setSortBy('terbaru');
+        setMobileFilterOpen(false);
+        router.get('/katalog', {}, { preserveState: true, replace: true });
     };
 
     const FilterPanel = (
-        <div className="space-y-6">
+        <form onSubmit={handleFilterFormSubmit} className="space-y-6">
             <div>
                 <label
                     htmlFor="catalog-search"
@@ -102,7 +120,7 @@ export default function Catalog({
                 <div className="space-y-1">
                     <button
                         type="button"
-                        onClick={() => setSelectedCategory('')}
+                        onClick={() => handleCategorySelect('')}
                         className={[
                             'flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 text-left text-sm transition',
                             selectedCategory === ''
@@ -118,7 +136,7 @@ export default function Catalog({
                             <button
                                 key={cat.slug}
                                 type="button"
-                                onClick={() => setSelectedCategory(cat.slug)}
+                                onClick={() => handleCategorySelect(cat.slug)}
                                 className={[
                                     'flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 text-left text-sm transition',
                                     active
@@ -127,6 +145,17 @@ export default function Catalog({
                                 ].join(' ')}
                             >
                                 <span>{cat.name}</span>
+                                {cat.count !== undefined && (
+                                    <span
+                                        className={
+                                            active
+                                                ? 'text-xs text-cream-200'
+                                                : 'text-xs text-ink-muted'
+                                        }
+                                    >
+                                        {cat.count}
+                                    </span>
+                                )}
                             </button>
                         );
                     })}
@@ -171,16 +200,28 @@ export default function Catalog({
                 </div>
             </div>
 
-            <Button
-                variant="secondary"
-                shape="rounded"
-                size="sm"
-                onClick={resetFilters}
-                className="w-full"
-            >
-                Reset Filter
-            </Button>
-        </div>
+            <div className="space-y-2">
+                <Button
+                    type="submit"
+                    variant="primary"
+                    shape="rounded"
+                    size="sm"
+                    className="w-full"
+                >
+                    Terapkan Filter
+                </Button>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    shape="rounded"
+                    size="sm"
+                    onClick={resetFilters}
+                    className="w-full"
+                >
+                    Reset Filter
+                </Button>
+            </div>
+        </form>
     );
 
     return (
@@ -199,7 +240,7 @@ export default function Catalog({
                             <span className="italic text-soga-600">Koleksi</span>
                         </h1>
                         <p className="mt-1 text-sm text-ink-secondary">
-                            Menampilkan {filteredProducts.length} produk
+                            Menampilkan {productList.length} dari {totalCount} produk
                         </p>
                     </div>
 
@@ -223,7 +264,7 @@ export default function Catalog({
                             <select
                                 id="catalog-sort"
                                 value={sortBy}
-                                onChange={(e) => setSortBy(e.target.value)}
+                                onChange={(e) => handleSortChange(e.target.value)}
                                 className="min-h-[44px] rounded-xl border border-cream-200 bg-white px-3.5 pr-8 text-sm text-espresso-900 focus:border-soga-600 focus:outline-none focus:ring-2 focus:ring-soga-600/20"
                             >
                                 <option value="terbaru">Terbaru</option>
@@ -241,18 +282,64 @@ export default function Catalog({
                         aria-label="Filter katalog"
                         className="hidden lg:col-span-3 lg:block"
                     >
-                        <div className="sticky top-32 rounded-2xl border border-cream-200 bg-white p-5 shadow-card">
+                        <div className="sticky top-28 rounded-2xl border border-cream-200 bg-white p-5 shadow-card">
                             {FilterPanel}
                         </div>
                     </aside>
 
                     <div className="lg:col-span-9">
-                        {filteredProducts.length > 0 ? (
-                            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
-                                {filteredProducts.map((product) => (
-                                    <ProductCard key={product.id} product={product} />
-                                ))}
-                            </div>
+                        {productList.length > 0 ? (
+                            <>
+                                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
+                                    {productList.map((product) => (
+                                        <ProductCard
+                                            key={product.id}
+                                            product={product}
+                                        />
+                                    ))}
+                                </div>
+
+                                {/* Pagination */}
+                                {paginationLinks.length > 3 && (
+                                    <nav
+                                        aria-label="Navigasi halaman katalog"
+                                        className="mt-10 flex flex-wrap items-center justify-center gap-2"
+                                    >
+                                        {paginationLinks.map((link, idx) => {
+                                            const label = link.label
+                                                .replace('&laquo;', '«')
+                                                .replace('&raquo;', '»');
+
+                                            if (!link.url) {
+                                                return (
+                                                    <span
+                                                        key={idx}
+                                                        className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-cream-200 bg-cream-100/60 px-3 text-sm text-ink-muted opacity-60"
+                                                    >
+                                                        {label}
+                                                    </span>
+                                                );
+                                            }
+
+                                            return (
+                                                <Link
+                                                    key={idx}
+                                                    href={link.url}
+                                                    preserveScroll
+                                                    className={[
+                                                        'inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border px-3 text-sm font-medium transition',
+                                                        link.active
+                                                            ? 'border-espresso-900 bg-espresso-900 text-white'
+                                                            : 'border-cream-200 bg-white text-espresso-900 hover:bg-cream-100',
+                                                    ].join(' ')}
+                                                >
+                                                    {label}
+                                                </Link>
+                                            );
+                                        })}
+                                    </nav>
+                                )}
+                            </>
                         ) : (
                             <EmptyState
                                 title="Produk tidak ditemukan"
@@ -294,15 +381,6 @@ export default function Catalog({
                             </button>
                         </div>
                         <div className="mt-5 flex-1 overflow-y-auto">{FilterPanel}</div>
-                        <div className="border-t border-cream-200 pt-4">
-                            <Button
-                                variant="primary"
-                                onClick={() => setMobileFilterOpen(false)}
-                                className="w-full"
-                            >
-                                Terapkan ({filteredProducts.length} produk)
-                            </Button>
-                        </div>
                     </div>
                 </div>
             )}

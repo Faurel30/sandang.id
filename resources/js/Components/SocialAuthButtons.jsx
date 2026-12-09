@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { usePage } from '@inertiajs/react';
 
 function GoogleIcon() {
     return (
@@ -36,44 +36,37 @@ function AppleIcon() {
 }
 
 export default function SocialAuthButtons({ mode = 'login' }) {
-    const [notice, setNotice] = useState('');
+    const flashError = usePage().props?.flash?.error || '';
     const actionText = mode === 'register' ? 'Daftar' : 'Masuk';
-
-    // TODO: hubungkan ke endpoint Laravel Socialite (/auth/google & /auth/apple) pada fase backend
-    const handleSocialClick = (provider) => {
-        setNotice(
-            `${actionText} dengan ${provider} belum terhubung ke OAuth backend. Gunakan email & kata sandi terlebih dahulu.`,
-        );
-    };
 
     return (
         <div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <button
-                    type="button"
-                    onClick={() => handleSocialClick('Google')}
+                <a
+                    href="/auth/google/redirect"
+                    aria-label={`${actionText} dengan Google`}
                     className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-cream-200 bg-white px-4 py-2.5 text-xs font-medium text-espresso-900 transition duration-200 hover:border-sand-400 hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-caramel-500 focus-visible:ring-offset-2"
                 >
                     <GoogleIcon />
                     <span>Google</span>
-                </button>
+                </a>
 
-                <button
-                    type="button"
-                    onClick={() => handleSocialClick('Apple')}
+                <a
+                    href="/auth/apple/redirect"
+                    aria-label={`${actionText} dengan Apple`}
                     className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-cream-200 bg-white px-4 py-2.5 text-xs font-medium text-espresso-900 transition duration-200 hover:border-sand-400 hover:bg-cream-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-caramel-500 focus-visible:ring-offset-2"
                 >
                     <AppleIcon />
                     <span>Apple</span>
-                </button>
+                </a>
             </div>
 
-            {notice && (
+            {flashError && (
                 <p
-                    role="status"
+                    role="alert"
                     className="mt-3 rounded-xl border border-cream-200 bg-cream-100 px-3.5 py-2.5 text-xs leading-relaxed text-ink-secondary"
                 >
-                    {notice}
+                    {flashError}
                 </p>
             )}
         </div>

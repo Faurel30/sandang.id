@@ -15,6 +15,7 @@ export default function CategoryCard({ category }) {
                 height={360}
                 loading="lazy"
                 decoding="async"
+                style={{ objectPosition: category.imagePosition || '50% 50%' }}
                 className="aspect-[4/3] w-full object-cover transition duration-500 ease-smooth group-hover:scale-105"
             />
             <div

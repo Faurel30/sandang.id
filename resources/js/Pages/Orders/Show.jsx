@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import axios from 'axios';
 import {
     ArrowLeftIcon,
+    ClockIcon,
     CreditCardIcon,
     DocumentArrowDownIcon,
     TruckIcon,
@@ -12,55 +14,133 @@ import Button from '@/Components/Button';
 import Toast from '@/Components/Toast';
 import { formatDate, formatRupiah } from '@/lib/format';
 
-export default function OrderShow({ orderNumber, order: propOrder }) {
-    const [toast, setToast] = useState('');
+function loadSnapScript(snapUrl, clientKey) {
+    return new Promise((resolve, reject) => {
+        if (window.snap) {
+            resolve(window.snap);
+            return;
+        }
+        const existing = document.getElementById('midtrans-snap-script');
+        if (existing) {
+            existing.addEventListener('load', () => resolve(window.snap));
+            return;
+        }
+        const script = document.createElement('script');
+        script.id = 'midtrans-snap-script';
+        script.src = snapUrl;
+        script.setAttribute('data-client-key', clientKey || '');
+        script.async = true;
+        script.onload = () => resolve(window.snap);
+        script.onerror = () =>
+            reject(new Error('Gagal memuat skrip Midtrans Snap.'));
+        document.body.appendChild(script);
+    });
+}
 
-    const order = propOrder || {
-        order_number: orderNumber || 'SND-20261209-001',
-        created_at: '2026-12-09',
-        status: orderNumber?.includes('014') ? 'paid' : 'pending',
-        tracking_number: orderNumber?.includes('009') ? 'JNE8821940212' : null,
-        recipient: 'Penerima Contoh',
-        phone: '081234567890',
-        address: 'Jl. Braga No. 12',
-        city: 'Bandung',
-        province: 'Jawa Barat',
-        postal_code: '40111',
-        subtotal: 977000,
-        shipping_cost: 15000,
-        total: 992000,
-        items: [
-            {
-                id: 1,
-                product_name: 'Kemeja Linen Soga Lengan Panjang',
-                size: 'M',
-                price: 279000,
-                qty: 1,
-            },
-            {
-                id: 2,
-                product_name: 'Kemeja Batik Kawung Soga Klasik',
-                size: 'L',
-                price: 349000,
-                qty: 2,
-            },
-        ],
+function formatCountdown(ms) {
+    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+    const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+    const seconds = String(totalSeconds % 60).padStart(2, '0');
+    return `${minutes}:${seconds}`;
+}
+
+export default function OrderShow({ order }) {
+    const { props } = usePage();
+    const flashMessage = props?.flash?.success || props?.flash?.error || '';
+    const [toast, setToast] = useState('');
+    const [paying, setPaying] = useState(false);
+    const [remainingMs, setRemainingMs] = useState(() => {
+        if (!order.expires_at) return 0;
+        return Math.max(0, new Date(order.expires_at).getTime() - Date.now());
+    });
+
+    useEffect(() => {
+        if (!flashMessage) return;
+        setToast(flashMessage);
+        const timer = window.setTimeout(() => setToast(''), 4000);
+        return () => window.clearTimeout(timer);
+    }, [flashMessage]);
+
+    // Countdown 30 menit saat status pending; otomatis reload saat habis agar dibatalkan server
+    useEffect(() => {
+        if (order.status !== 'pending' || !order.expires_at) return;
+
+        const targetTime = new Date(order.expires_at).getTime();
+        const tick = () => {
+            const diff = Math.max(0, targetTime - Date.now());
+            setRemainingMs(diff);
+            if (diff === 0) {
+                router.reload({ only: ['order'] });
+            }
+        };
+
+        tick();
+        const interval = window.setInterval(tick, 1000);
+        return () => window.clearInterval(interval);
+    }, [order.status, order.expires_at]);
+
+    const showNotice = (msg) => {
+        setToast(msg);
+        window.setTimeout(() => setToast(''), 4500);
+    };
+
+    const syncPaymentStatus = async (successMessage) => {
+        try {
+            const { data } = await axios.post(
+                `/pesanan/${order.order_number}/cek-status`,
+            );
+            if (data.status === 'paid' && successMessage) {
+                showNotice(successMessage);
+            }
+        } finally {
+            router.reload({ only: ['order'] });
+        }
     };
 
     const canDownloadInvoice = ['paid', 'shipped', 'done'].includes(order.status);
 
-    const handlePay = () => {
-        setToast(
-            'Popup Midtrans Snap akan terbuka di sini setelah integrasi backend aktif.',
-        );
-        window.setTimeout(() => setToast(''), 3500);
-    };
+    const handlePay = async () => {
+        setPaying(true);
+        try {
+            const { data } = await axios.post(
+                `/pesanan/${order.order_number}/bayar`,
+            );
+            const snap = await loadSnapScript(data.snap_url, data.client_key);
 
-    const handleInvoice = () => {
-        setToast(
-            'Unduh Invoice PDF (DomPDF) akan aktif setelah integrasi backend selesai.',
-        );
-        window.setTimeout(() => setToast(''), 3500);
+            snap.pay(data.snap_token, {
+                onSuccess: () => {
+                    syncPaymentStatus(
+                        'Pembayaran berhasil! Status pesanan diperbarui menjadi Dibayar.',
+                    );
+                },
+                onPending: () => {
+                    syncPaymentStatus();
+                    showNotice(
+                        'Menunggu penyelesaian pembayaran. Selesaikan sebelum batas waktu 30 menit berakhir.',
+                    );
+                },
+                onError: () => {
+                    showNotice('Pembayaran gagal diproses. Silakan coba lagi.');
+                },
+                onClose: () => {
+                    setPaying(false);
+                    syncPaymentStatus(
+                        'Pembayaran terkonfirmasi! Status pesanan diperbarui menjadi Dibayar.',
+                    );
+                },
+            });
+        } catch (err) {
+            const message =
+                err?.response?.data?.message ||
+                err?.message ||
+                'Gagal memulai pembayaran.';
+            showNotice(message);
+            if (err?.response?.data?.status) {
+                router.reload({ only: ['order'] });
+            }
+        } finally {
+            setPaying(false);
+        }
     };
 
     return (
@@ -92,25 +172,49 @@ export default function OrderShow({ orderNumber, order: propOrder }) {
 
                     <div className="flex flex-wrap gap-2">
                         {order.status === 'pending' && (
-                            <Button variant="primary" onClick={handlePay}>
+                            <Button
+                                variant="primary"
+                                loading={paying}
+                                onClick={handlePay}
+                            >
                                 <CreditCardIcon
                                     className="h-5 w-5"
                                     aria-hidden="true"
                                 />
-                                Bayar via Midtrans
+                                Bayar Sekarang
                             </Button>
                         )}
                         {canDownloadInvoice && (
-                            <Button variant="secondary" onClick={handleInvoice}>
+                            <a
+                                href={`/pesanan/${order.order_number}/invoice`}
+                                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-soga-600 px-6 py-2.5 text-sm font-medium text-soga-600 transition duration-200 hover:bg-cream-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-caramel-500 focus-visible:ring-offset-2"
+                            >
                                 <DocumentArrowDownIcon
                                     className="h-5 w-5"
                                     aria-hidden="true"
                                 />
                                 Unduh Invoice PDF
-                            </Button>
+                            </a>
                         )}
                     </div>
                 </div>
+
+                {/* Banner Batas Waktu Bayar 30 Menit */}
+                {order.status === 'pending' && (
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-900">
+                        <div className="flex items-center gap-2.5">
+                            <ClockIcon
+                                className="h-5 w-5 shrink-0 text-amber-700"
+                                aria-hidden="true"
+                            />
+                            <span>
+                                Selesaikan pembayaran dalam{' '}
+                                <strong>{formatCountdown(remainingMs)}</strong>.
+                                Pesanan otomatis dibatalkan jika melewati 30 menit.
+                            </span>
+                        </div>
+                    </div>
+                )}
 
                 {/* Info Resi jika sudah dikirim */}
                 {order.tracking_number && (

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ChevronDownIcon,
     ShoppingBagIcon,
@@ -13,13 +13,10 @@ import QuantityInput from '@/Components/QuantityInput';
 import ProductCard from '@/Components/ProductCard';
 import Toast from '@/Components/Toast';
 import { formatRupiah } from '@/lib/format';
-import { MOCK_PRODUCTS } from '@/lib/mockData';
 
-export default function ProductDetail({ slug, product: propProduct }) {
-    const product =
-        propProduct ||
-        MOCK_PRODUCTS.find((item) => item.slug === slug) ||
-        MOCK_PRODUCTS[0];
+export default function ProductDetail({ product, relatedProducts = [] }) {
+    const { props } = usePage();
+    const flashMessage = props?.flash?.success || props?.flash?.error || '';
 
     const gallery =
         product.images?.length > 0 ? product.images : [product.image];
@@ -30,8 +27,16 @@ export default function ProductDetail({ slug, product: propProduct }) {
         firstAvailable?.id || null,
     );
     const [qty, setQty] = useState(1);
+    const [adding, setAdding] = useState(false);
     const [openAccordion, setOpenAccordion] = useState('deskripsi');
     const [toastMessage, setToastMessage] = useState('');
+
+    useEffect(() => {
+        if (!flashMessage) return;
+        setToastMessage(flashMessage);
+        const timer = window.setTimeout(() => setToastMessage(''), 3500);
+        return () => window.clearTimeout(timer);
+    }, [flashMessage]);
 
     const selectedVariant = product.variants.find(
         (v) => v.id === selectedVariantId,
@@ -46,15 +51,19 @@ export default function ProductDetail({ slug, product: propProduct }) {
 
     const handleAddToCart = () => {
         if (!selectedVariant) return;
-        setToastMessage(
-            `${product.name} (Ukuran ${selectedVariant.size}, ${qty}x) ditambahkan ke keranjang.`,
+        setAdding(true);
+        router.post(
+            '/keranjang',
+            {
+                product_variant_id: selectedVariant.id,
+                qty,
+            },
+            {
+                preserveScroll: true,
+                onFinish: () => setAdding(false),
+            },
         );
-        window.setTimeout(() => setToastMessage(''), 3500);
     };
-
-    const relatedProducts = MOCK_PRODUCTS.filter(
-        (item) => item.id !== product.id,
-    ).slice(0, 4);
 
     return (
         <ShopLayout>
@@ -177,6 +186,7 @@ export default function ProductDetail({ slug, product: propProduct }) {
                             <Button
                                 variant="primary"
                                 size="lg"
+                                loading={adding}
                                 disabled={isOutOfStock || !selectedVariant}
                                 onClick={handleAddToCart}
                                 className="flex-1"
@@ -198,7 +208,6 @@ export default function ProductDetail({ slug, product: propProduct }) {
                             </Button>
                         </div>
 
-                        {/* Info ongkir faktual */}
                         <div className="mt-6 flex items-center gap-3 rounded-xl bg-cream-100 px-4 py-3 text-xs text-ink-secondary">
                             <TruckIcon
                                 className="h-5 w-5 shrink-0 text-soga-600"
@@ -282,17 +291,19 @@ export default function ProductDetail({ slug, product: propProduct }) {
                 </div>
 
                 {/* Produk Lainnya */}
-                <section className="mt-16 border-t border-cream-200 pt-12">
-                    <h2 className="font-display text-3xl font-semibold text-espresso-900">
-                        Koleksi{' '}
-                        <span className="italic text-soga-600">lainnya</span>
-                    </h2>
-                    <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
-                        {relatedProducts.map((item) => (
-                            <ProductCard key={item.id} product={item} />
-                        ))}
-                    </div>
-                </section>
+                {relatedProducts.length > 0 && (
+                    <section className="mt-16 border-t border-cream-200 pt-12">
+                        <h2 className="font-display text-3xl font-semibold text-espresso-900">
+                            Koleksi{' '}
+                            <span className="italic text-soga-600">lainnya</span>
+                        </h2>
+                        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
+                            {relatedProducts.map((item) => (
+                                <ProductCard key={item.id} product={item} />
+                            ))}
+                        </div>
+                    </section>
+                )}
             </div>
 
             <Toast message={toastMessage} onClose={() => setToastMessage('')} />

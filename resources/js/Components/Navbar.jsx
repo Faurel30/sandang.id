@@ -106,15 +106,6 @@ export default function Navbar() {
                 <div className="flex items-center gap-1 sm:gap-2">
                     {user ? (
                         <div className="hidden items-center gap-1 md:flex">
-                            {user.role === 'admin' && (
-                                <Link
-                                    href="/admin"
-                                    prefetch
-                                    className="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium text-soga-600 hover:bg-cream-100"
-                                >
-                                    Admin
-                                </Link>
-                            )}
                             <Link
                                 href="/pesanan"
                                 prefetch
@@ -282,15 +273,6 @@ export default function Navbar() {
                         <div className="border-t border-cream-200 pt-4">
                             {user ? (
                                 <div className="space-y-1">
-                                    {user.role === 'admin' && (
-                                        <Link
-                                            href="/admin"
-                                            onClick={() => setMobileOpen(false)}
-                                            className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-soga-600 hover:bg-cream-100"
-                                        >
-                                            Dashboard Admin
-                                        </Link>
-                                    )}
                                     <Link
                                         href="/pesanan"
                                         onClick={() => setMobileOpen(false)}

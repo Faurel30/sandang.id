@@ -8,12 +8,12 @@
 
 ## Status Pengembangan
 
-- **Fase 1 (Frontend & Design System): Selesai**
+- **Web Pembeli / Customer Storefront (Branch `main`): Selesai Full-Stack**
   - Sistem warna dan tipografi terpusat (`cream`, `sand`, `caramel`, `soga`, `espresso`, `Cormorant Garamond`, `Plus Jakarta Sans`).
-  - Seluruh halaman pembeli: Beranda, Katalog (pencarian, filter kategori, rentang harga, sort, drawer mobile), Detail Produk (galeri, pemilih ukuran, jumlah, accordion, toast), Keranjang, Checkout (validasi alamat), Riwayat & Detail Pesanan, serta Login & Register.
-  - Seluruh halaman admin: Dashboard, Kelola Kategori, Kelola Produk, dan Kelola Pesanan (update status & input resi).
-- **Fase 2 (Backend & Integrasi): Tahap Berikutnya**
-  - Migrasi 11 tabel database (PostgreSQL Supabase / SQLite lokal), relasi Eloquent, seeder produk demo, middleware role `admin`/`customer`, integrasi Midtrans Snap + webhook, upload gambar ke Supabase Storage (S3), invoice PDF (`laravel-dompdf`), dan feature test Pest.
+  - Seluruh halaman pembeli terhubung ke **Neon PostgreSQL**: Beranda, Katalog (pencarian, filter kategori, rentang harga, sort, pagination), Detail Produk (galeri, pemilih ukuran, stok real-time, accordion), Keranjang, Checkout (validasi alamat + 6 pilihan metode pembayaran), Riwayat & Detail Pesanan (countdown 30 menit + auto-cancel + sinkronisasi Midtrans), Invoice PDF (`barryvdh/laravel-dompdf`), Profil, serta Login & Register.
+  - Feature test Pest untuk checkout, Midtrans webhook (signature & restock), dan akses Invoice PDF.
+- **Web Admin (Dipisah ke Folder & Branch Terpisah):**
+  - Panel Admin (`Dashboard`, `Kategori`, `Produk`, `Pesanan`) akan dikerjakan pada folder dan branch tersendiri dengan berbagi database **Neon PostgreSQL** yang sama agar pemisahan tanggung jawab antara aplikasi pembeli dan aplikasi admin tetap bersih.
 
 ---
 

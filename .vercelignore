@@ -1,0 +1,10 @@
+/.env
+/.env.*
+!/.env.example
+/tests
+/storage/logs/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/framework/cache/data/*
+/node_modules
+/.git

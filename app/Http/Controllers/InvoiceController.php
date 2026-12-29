@@ -28,6 +28,14 @@ class InvoiceController extends Controller
             'order' => $order,
         ])->setPaper('a4', 'portrait');
 
+        if (isset($_ENV['VERCEL']) || env('VERCEL')) {
+            $pdf->setOption([
+                'tempDir' => '/tmp/dompdf',
+                'fontDir' => '/tmp/dompdf',
+                'fontCache' => '/tmp/dompdf',
+            ]);
+        }
+
         return $pdf->download("invoice-{$order->order_number}.pdf");
     }
 }
